@@ -170,6 +170,7 @@ body {
 
 .meishi {
   position: relative;
+  isolation: isolate;        /* keeps each card's layers inside the card (needed when cards overlap) */
   width: 100%;
   aspect-ratio: 91 / 55;
   overflow: hidden;
@@ -480,35 +481,239 @@ fieldset.form-group { margin-inline: 0; min-width: 0; }
 
 .search:focus { border-color: var(--rose); }
 
-.card-list {
+/* ---------- wallets (名刺入れ) ---------- */
+
+.wallet-grid {
   display: grid;
-  gap: 18px;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.card-item {
-  display: block;
+.wallet-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
   width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
+  min-height: 108px;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--blush-2);
+  border-top: 5px solid var(--rose);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgba(80, 20, 40, 0.06);
+  color: var(--ink);
   font: inherit;
   text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+
+.wallet-tile:active { transform: scale(0.97); }
+
+.wallet-tile.is-unsorted { border-top-color: var(--rose-soft); }
+
+.wallet-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.wallet-count {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.wallet-tile.is-new {
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1.5px dashed var(--rose-soft);
+  background: transparent;
+  box-shadow: none;
+  color: var(--rose-dark);
+  text-align: center;
+}
+
+.wallet-plus { font-size: 26px; line-height: 1; }
+
+.wallet-actions {
+  display: flex;
+  gap: 8px;
+  margin: -4px 0 4px;
+}
+
+.chip {
+  padding: 7px 14px;
+  border: 1px solid var(--blush-2);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.card-item .meta {
-  display: flex;
-  justify-content: space-between;
+.chip.danger { color: #b3263f; }
+
+.select {
+  display: block;
+  width: 100%;
   margin-top: 6px;
-  padding: 0 4px;
-  color: var(--ink-3);
-  font-size: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--blush-2);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
 }
 
-.card-item:active .meishi { transform: scale(0.985); }
+/* ---------- the card stack (wallet page) ----------
+   Sizes are in cqw of .stack-wrap, i.e. % of the card width:
+   card height = 55/91 = 60.44cqw, visible strip = 12cqw,
+   peek lifts a card by 22cqw so its upper part (34cqw, down to the name) shows. */
+
+.stack-wrap {
+  container-type: inline-size;
+  position: relative;
+  margin-top: 6px;
+}
+
+.stack {
+  --strip: 12cqw;
+  --card-h: 60.44cqw;
+  --reveal: 22cqw;
+  position: relative;
+  height: calc((var(--n) - 1) * var(--strip) + var(--card-h) + var(--reveal) + 8px);
+}
+
+.stack-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--reveal) + var(--i) * var(--strip));
+  border-radius: 1.4cqw;
+  outline: none;
+  cursor: pointer;
+  touch-action: pan-y;            /* page can still scroll over the stack */
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* a soft shadow above each card so the strips read as separate cards */
+.stack-card .meishi {
+  box-shadow: 0 -1px 0 rgba(80, 20, 40, 0.06), 0 -3px 8px rgba(80, 20, 40, 0.07), var(--shadow-card);
+}
+
+.stack-card:focus-visible .meishi { box-shadow: 0 0 0 3px var(--rose-soft), var(--shadow-card); }
+
+.stack-card.peek {
+  transform: translateY(calc(var(--reveal) * -1 + var(--drag, 0px)));
+  touch-action: none;             /* swipes on this card are ours, not page scrolling */
+}
+
+.stack-card.dragging { transition: none; }
+
+.stack-card.is-lifted { visibility: hidden; }
+
+.stack-card.is-new .meishi { animation: arrive 0.9s ease; }
+
+@keyframes arrive {
+  0%   { transform: translateY(-14px); box-shadow: 0 0 0 4px var(--rose-soft), var(--shadow-card); }
+  60%  { transform: translateY(0);     box-shadow: 0 0 0 4px var(--rose-soft), var(--shadow-card); }
+  100% { transform: translateY(0); }
+}
+
+/* the hint sits in the empty space above the stack; a sliding card covers it */
+.stack-hint {
+  position: absolute;
+  top: 8cqw;
+  left: 0;
+  right: 0;
+  margin: 0;
+}
+
+/* ---------- lifted card (full view over the stack) ---------- */
+
+.lift-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px 18px;
+  background: rgba(42, 20, 28, 0);
+  touch-action: none;
+  transition: background 0.3s ease;
+}
+
+.lift-layer.open { background: rgba(42, 20, 28, 0.55); }
+
+.lift-card {
+  width: 100%;
+  max-width: 444px;
+  outline: none;
+  transform-origin: 0 0;
+  transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  cursor: pointer;
+}
+
+.lift-card .meishi { box-shadow: 0 18px 50px rgba(20, 5, 10, 0.35); }
+
+.lift-hint {
+  margin: 0;
+  color: #fff;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.lift-layer.open .lift-hint { opacity: 0.85; }
+
+/* ---------- text pop-up (wallet name) ---------- */
+
+dialog.ask {
+  width: calc(100% - 36px);
+  max-width: 400px;
+  padding: 20px 18px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+dialog.ask::backdrop { background: rgba(42, 20, 28, 0.45); }
+
+.ask-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ask-input {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--blush-2);
+  border-radius: 12px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  outline: none;
+}
+
+.ask-input:focus { border-color: var(--rose); }
 
 .empty {
   padding: 36px 20px;

@@ -57,6 +57,12 @@
       <div id="scan-result" hidden>
         <p class="lead" id="result-lead">名刺を読み取りました</p>
         <div class="card-wrap" id="result-card"></div>
+        <div class="form-group">
+          <label class="field">
+            <span class="label">保存先のウォレット</span>
+            <select class="select" id="wallet-select"></select>
+          </label>
+        </div>
         <div class="btn-stack">
           <button class="btn primary" id="save-btn" type="button">名刺入れに保存</button>
           <button class="btn ghost" id="again-btn" type="button">もう一度読み取る</button>
@@ -71,6 +77,7 @@
   <script src="lib/jsQR.js"></script>
   <script src="js/card.js"></script>
   <script src="js/storage.js"></script>
+  <script src="js/ui.js"></script>
   <script src="js/exchange.js"></script>
 </body>
 </html>

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf1f3">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self';">
+  <title>MAYC - ウォレット</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="back" href="collection.html" aria-label="名刺入れへ戻る">‹</a>
+      <h1><span id="wallet-name">ウォレット</span> <span class="count" id="count"></span></h1>
+    </header>
+
+    <div class="wallet-actions" id="wallet-actions" hidden>
+      <button class="chip" id="rename-btn" type="button">名前を変更</button>
+      <button class="chip danger" id="delete-btn" type="button">ウォレットを削除</button>
+    </div>
+
+    <input class="search" id="search" type="search" placeholder="名前・会社名で検索" hidden>
+
+    <div class="stack-wrap">
+      <p class="hint stack-hint" id="stack-hint" hidden>タップで上半分を表示 ・ 上にスワイプで全体表示</p>
+      <div class="stack" id="stack"></div>
+    </div>
+
+    <div class="empty" id="empty" hidden>
+      <span class="big">このウォレットは空です</span>
+      名刺交換で読み取った名刺を<br>このウォレットに保存できます。
+      <div class="btn-stack"><a class="btn primary" href="exchange.html#scan">QRを読み取る</a></div>
+    </div>
+    <div class="empty" id="no-match" hidden></div>
+  </main>
+
+  <!-- the lifted card: full size above the stack -->
+  <div class="lift-layer" id="lift" hidden>
+    <div class="lift-card" id="lift-card" tabindex="-1" role="button" aria-label="名刺の詳細を開く">
+      <div class="card-wrap" id="lift-wrap"></div>
+    </div>
+    <p class="lift-hint">タップで詳細 ・ 下にスワイプで戻す</p>
+  </div>
+
+  <dialog class="sheet" id="detail" aria-label="名刺の詳細">
+    <div class="sheet-inner" tabindex="-1" autofocus>
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <div class="card-wrap" id="detail-card"></div>
+
+      <dl class="info-list" id="detail-info"></dl>
+
+      <div class="form-group">
+        <label class="field">
+          <span class="label">ウォレット</span>
+          <select class="select" id="detail-wallet"></select>
+        </label>
+      </div>
+
+      <div class="form-group">
+        <label class="field">
+          <span class="label">メモ（どこで会ったか など）</span>
+          <textarea id="detail-memo" rows="3" maxlength="500" placeholder="例：12月の展示会で名刺交換"></textarea>
+        </label>
+      </div>
+
+      <div class="btn-stack">
+        <button class="btn primary" id="detail-save" type="button">メモを保存</button>
+        <div class="btn-row">
+          <button class="btn danger" id="detail-delete" type="button">削除</button>
+          <button class="btn ghost" id="detail-close" type="button">閉じる</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="js/card.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/wallet.js"></script>
+</body>
+</html>

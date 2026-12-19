@@ -231,12 +231,49 @@
       : '名刺を読み取りました';
     document.getElementById('save-btn').textContent = known ? '名刺を更新' : '名刺入れに保存';
     MAYC.renderCard(card, document.getElementById('result-card'));
+    /* a card you already have stays in its wallet unless you pick another;
+       a new card starts in the wallet you used last time */
+    fillWalletSelect(known ? MAYC.walletOf(known) : MAYC.getLastWallet());
   }
 
+  /* ---------- wallet picker ---------- */
+
+  var walletSelect = document.getElementById('wallet-select');
+  var NEW_WALLET = '__new__';
+
+  function fillWalletSelect(selected) {
+    walletSelect.textContent = '';
+    MAYC.loadWallets().forEach(function (w) {
+      var o = document.createElement('option');
+      o.value = w.id;
+      o.textContent = w.name;
+      o.selected = w.id === selected;
+      walletSelect.appendChild(o);
+    });
+    var add = document.createElement('option');
+    add.value = NEW_WALLET;
+    add.textContent = '＋ 新しいウォレットを作成…';
+    walletSelect.appendChild(add);
+    walletSelect.dataset.prev = walletSelect.value;
+  }
+
+  walletSelect.addEventListener('change', function () {
+    if (walletSelect.value !== NEW_WALLET) {
+      walletSelect.dataset.prev = walletSelect.value;
+      return;
+    }
+    MAYC.newWalletDialog().then(function (w) {
+      fillWalletSelect(w ? w.id : walletSelect.dataset.prev);   /* cancelled: back to the previous choice */
+    });
+  });
+
   document.getElementById('save-btn').addEventListener('click', function () {
-    if (!scannedCard) return;
-    var res = MAYC.addToCollection(scannedCard);
-    location.href = 'collection.html?new=' + encodeURIComponent(res.item.id);
+    if (!scannedCard || walletSelect.value === NEW_WALLET) return;
+    var walletId = walletSelect.value;
+    var res = MAYC.addToCollection(scannedCard, walletId);
+    MAYC.setLastWallet(walletId);
+    location.href = 'wallet.html?id=' + encodeURIComponent(walletId) +
+      '&new=' + encodeURIComponent(res.item.id);
   });
 
   document.getElementById('again-btn').addEventListener('click', startScan);

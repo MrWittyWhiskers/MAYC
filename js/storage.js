@@ -85,21 +85,25 @@ function sameCard(a, b) {
          norm(a.email) === norm(b.email);
 }
 
-/* Add a received card. If it is already there, update it instead.
+/* Add a received card to a wallet. If it is already there, update it instead
+   (and move it to the chosen wallet).
    Returns { item, updated } where updated = true means it replaced an old copy. */
-MAYC.addToCollection = function (card) {
+MAYC.addToCollection = function (card, walletId) {
   var list = MAYC.loadCollection();
   var now = new Date().toISOString();
+  var wallet = MAYC.walletExists(walletId) ? walletId : MAYC.UNSORTED;
   var existing = list.find(function (item) { return sameCard(item.card, card); });
   if (existing) {
     existing.card = MAYC.cleanCard(card);
+    existing.walletId = wallet;
     existing.updated = now;
     saveCollection(list);
     return { item: existing, updated: true };
   }
   var item = {
-    id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    id: newId('c'),
     card: MAYC.cleanCard(card),
+    walletId: wallet,
     memo: '',
     received: now,
     updated: now
@@ -124,6 +128,112 @@ MAYC.updateMemo = function (id, memo) {
 MAYC.removeFromCollection = function (id) {
   var list = MAYC.loadCollection().filter(function (i) { return i.id !== id; });
   return saveCollection(list);
+};
+
+/* ==========================================================
+   Wallets (ウォレット): folders that hold cards.
+   mayc.wallets     [{ id, name, created }]  (未分類 is built in, not stored)
+   mayc.lastWallet  the wallet chosen last time a card was saved
+   A card's item.walletId says where it is; a missing or unknown
+   walletId means 未分類.
+   ========================================================== */
+
+MAYC.KEYS.wallets = 'mayc.wallets';
+MAYC.KEYS.lastWallet = 'mayc.lastWallet';
+MAYC.UNSORTED = 'unsorted';
+MAYC.WALLET_NAME_MAX = 30;
+
+function newId(prefix) {
+  return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+function storedWallets() {
+  var list = readJSON(MAYC.KEYS.wallets, []);
+  if (!Array.isArray(list)) return [];
+  return list.filter(function (w) { return w && typeof w.id === 'string' && typeof w.name === 'string'; });
+}
+
+/* 未分類 first, then your wallets in the order you made them */
+MAYC.loadWallets = function () {
+  return [{ id: MAYC.UNSORTED, name: '未分類', fixed: true }].concat(storedWallets());
+};
+
+MAYC.walletExists = function (id) {
+  return MAYC.loadWallets().some(function (w) { return w.id === id; });
+};
+
+MAYC.getWallet = function (id) {
+  return MAYC.loadWallets().find(function (w) { return w.id === id; }) || null;
+};
+
+function cleanName(name) {
+  return String(name || '').replace(/\s+/g, ' ').trim().slice(0, MAYC.WALLET_NAME_MAX);
+}
+
+/* returns the new wallet, or null if the name is empty */
+MAYC.createWallet = function (name) {
+  name = cleanName(name);
+  if (!name) return null;
+  var list = storedWallets();
+  var wallet = { id: newId('w'), name: name, created: new Date().toISOString() };
+  list.push(wallet);
+  return writeJSON(MAYC.KEYS.wallets, list) ? wallet : null;
+};
+
+MAYC.renameWallet = function (id, name) {
+  name = cleanName(name);
+  if (!name || id === MAYC.UNSORTED) return false;
+  var list = storedWallets();
+  var w = list.find(function (x) { return x.id === id; });
+  if (!w) return false;
+  w.name = name;
+  return writeJSON(MAYC.KEYS.wallets, list);
+};
+
+/* Deletes the wallet; its cards are kept and move to 未分類 */
+MAYC.deleteWallet = function (id) {
+  if (id === MAYC.UNSORTED) return false;
+  writeJSON(MAYC.KEYS.wallets, storedWallets().filter(function (w) { return w.id !== id; }));
+  var list = MAYC.loadCollection();
+  list.forEach(function (item) { if (item.walletId === id) item.walletId = MAYC.UNSORTED; });
+  saveCollection(list);
+  if (MAYC.getLastWallet() === id) MAYC.setLastWallet(MAYC.UNSORTED);
+  return true;
+};
+
+/* the wallet a card is in (unknown / missing -> 未分類) */
+MAYC.walletOf = function (item) {
+  return item.walletId && MAYC.walletExists(item.walletId) ? item.walletId : MAYC.UNSORTED;
+};
+
+/* cards in one wallet, newest exchange first */
+MAYC.cardsInWallet = function (walletId) {
+  var ids = {};
+  MAYC.loadWallets().forEach(function (w) { ids[w.id] = true; });
+  return MAYC.loadCollection()
+    .filter(function (item) {
+      var w = item.walletId && ids[item.walletId] ? item.walletId : MAYC.UNSORTED;
+      return w === walletId;
+    })
+    .sort(function (a, b) { return String(b.received).localeCompare(String(a.received)); });
+};
+
+MAYC.moveCard = function (itemId, walletId) {
+  if (!MAYC.walletExists(walletId)) return false;
+  var list = MAYC.loadCollection();
+  var item = list.find(function (i) { return i.id === itemId; });
+  if (!item) return false;
+  item.walletId = walletId;
+  return saveCollection(list);
+};
+
+MAYC.getLastWallet = function () {
+  var id = readJSON(MAYC.KEYS.lastWallet, null);
+  return id && MAYC.walletExists(id) ? id : MAYC.UNSORTED;
+};
+
+MAYC.setLastWallet = function (id) {
+  writeJSON(MAYC.KEYS.lastWallet, id);
 };
 
 })();
