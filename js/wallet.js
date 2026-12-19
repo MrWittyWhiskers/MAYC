@@ -26,10 +26,16 @@
   var cardEls = [];
   var peekIndex = -1;
   var liftedIndex = -1;
+  /* the "click" a browser fires after a tap must not also hit what the tap
+     just opened (lift layer, details sheet) - clicks are ignored until then */
+  var ignoreClicksUntil = 0;
+  function guardClicks() { ignoreClicksUntil = Date.now() + 400; }
+  function clickIgnored() { return Date.now() < ignoreClicksUntil; }
 
   /* ================= drawing ================= */
 
   function render() {
+    unlift(true);
     var wallet = MAYC.getWallet(walletId);
     if (!wallet) { location.replace('collection.html'); return; }
     document.getElementById('wallet-name').textContent = wallet.name;
@@ -108,20 +114,38 @@
     if (i < 0) return;
     var el = cardEls[i];
     el.classList.add('peek');
-    /* make sure the revealed half is on screen */
-    setTimeout(function () { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
+    /* make sure the revealed half is on screen (after the slide, ~0.3s) */
+    setTimeout(function () {
+      if (peekIndex === i && el.isConnected) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, 360);
   }
 
   /* ================= lift (full card) ================= */
 
+  /* where the lifted card rests, ignoring any drag or animation on it */
+  function restingRect() {
+    var t = liftCard.style.transform, tr = liftCard.style.transition;
+    liftCard.style.transition = 'none';
+    liftCard.style.transform = 'none';
+    var r = liftCard.getBoundingClientRect();
+    liftCard.style.transform = t;
+    void liftCard.offsetWidth;
+    liftCard.style.transition = tr;
+    return r;
+  }
+
   /* transform that makes the lifted card sit exactly over rect "r" */
   function transformTo(r) {
-    var to = liftCard.getBoundingClientRect();
+    var to = restingRect();
     return 'translate(' + (r.left - to.left) + 'px,' + (r.top - to.top) + 'px) scale(' + (r.width / to.width) + ')';
   }
 
   function lift(i) {
     var src = cardEls[i];
+    if (!src || liftedIndex >= 0) return;
+    clearTimeout(finishTimer);
+    finishPending();
+    guardClicks();
     liftedIndex = i;
     MAYC.renderCard(shown[i].card, liftWrap);
     liftLayer.hidden = false;
@@ -138,17 +162,27 @@
   }
 
   /* put the lifted card back into the stack (animated unless "instant") */
+  var finishTimer, finishPending = function () {};
   function unlift(instant) {
-    if (liftedIndex < 0) return;
+    if (liftedIndex < 0) {
+      if (instant) { clearTimeout(finishTimer); finishPending(); }
+      return;
+    }
     var src = cardEls[liftedIndex];
     liftedIndex = -1;
     setPeek(-1);
 
     function finish() {
+      finishPending = function () {};
       liftLayer.hidden = true;
       liftLayer.classList.remove('open');
+      liftCard.style.transition = '';
       liftCard.style.transform = '';
       src.classList.remove('is-lifted');
+      /* keyboard users continue from the card they opened */
+      if (document.activeElement === liftCard || document.activeElement === document.body) {
+        if (src.isConnected) src.focus({ preventScroll: true });
+      }
     }
     if (instant) { finish(); return; }
 
@@ -159,8 +193,11 @@
     src.style.transition = '';
 
     liftLayer.classList.remove('open');
-    liftCard.style.transform = transformTo(target);
-    setTimeout(finish, 320);
+    var to = transformTo(target);
+    liftCard.style.transition = '';
+    liftCard.style.transform = to;
+    finishPending = finish;
+    finishTimer = setTimeout(finish, 320);
   }
 
   bindGestures(liftCard, {
@@ -170,12 +207,17 @@
       /* follows the finger downwards, resists upwards */
       liftCard.style.transform = dy ? 'translateY(' + (dy > 0 ? dy : dy / 4) + 'px)' : '';
     },
-    onTap: function () { openDetail(shown[liftedIndex]); },
+    onTap: function () { guardClicks(); openDetail(shown[liftedIndex]); },
     onDown: function () { unlift(false); },
-    onUp: function () {}
+    onUp: function () { liftCard.style.transition = ''; liftCard.style.transform = ''; }
+  });
+
+  liftCard.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(shown[liftedIndex]); }
   });
 
   liftLayer.addEventListener('click', function (e) {
+    if (clickIgnored()) return;
     if (e.target === liftLayer || e.target.classList.contains('lift-hint')) unlift(false);
   });
 
@@ -189,7 +231,7 @@
     var id = null, startX = 0, startY = 0, dragging = false;
 
     el.addEventListener('pointerdown', function (e) {
-      if (e.button > 0) return;
+      if (e.button > 0 || id !== null) return;        /* one finger at a time */
       id = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
@@ -209,15 +251,18 @@
       if (e.pointerId !== id) return;
       id = null;
       var dx = e.clientX - startX, dy = e.clientY - startY;
-      if (dragging) {
-        el.classList.remove('dragging');
-        h.onDrag(0);
-      }
+      var wasDragging = dragging;
       dragging = false;
-      if (cancelled) return;                          /* the page scrolled instead */
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) h.onTap();
-      else if (dy < -40 && Math.abs(dy) > Math.abs(dx)) h.onUp();
-      else if (dy > 40 && Math.abs(dy) > Math.abs(dx)) h.onDown();
+      if (wasDragging) el.classList.remove('dragging');
+      var action = null;
+      if (!cancelled) {                               /* cancelled = the page scrolled instead */
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) action = h.onTap;
+        else if (dy < -40 && Math.abs(dy) > Math.abs(dx)) action = h.onUp;
+        else if (dy > 40 && Math.abs(dy) > Math.abs(dx)) action = h.onDown;
+      }
+      /* a swipe animates on from where the finger let go; anything else springs back */
+      if (wasDragging && !(action && action !== h.onTap)) h.onDrag(0);
+      if (action) action();
     }
 
     el.addEventListener('pointerup', function (e) { end(e, false); });
@@ -284,10 +329,14 @@
     infoRow('携帯', c.mobile, c.mobile && telHref(c.mobile));
     infoRow('メール', c.email, c.email && 'mailto:' + c.email);
     infoRow('交換日', MAYC.formatDate(item.received));
+    if (item.updated && MAYC.formatDate(item.updated) !== MAYC.formatDate(item.received)) {
+      infoRow('更新日', MAYC.formatDate(item.updated));
+    }
     fillWalletSelect(MAYC.walletOf(item));
     detailMemo.value = item.memo || '';
 
     detail.showModal();
+    MAYC.lockScroll(true);
     detail.scrollTop = 0;
   }
 
@@ -305,28 +354,36 @@
     if (w && MAYC.moveCard(currentId, w.id)) {
       changed = true;
       MAYC.toast('「' + w.name + '」に移動しました');
+    } else {
+      MAYC.toast('移動できませんでした');
+      fillWalletSelect(walletId);
     }
   });
 
   /* however the sheet closes, the memo is saved and the stack redrawn if needed */
   detail.addEventListener('close', function () {
+    MAYC.lockScroll(false);
     if (saveMemo()) { MAYC.toast('メモを保存しました'); changed = true; }
     currentId = null;
     if (changed) render();
   });
 
   document.getElementById('detail-close').addEventListener('click', function () { detail.close(); });
-  detail.addEventListener('click', function (e) { if (e.target === detail) detail.close(); });
+  detail.addEventListener('click', function (e) {
+    if (e.target === detail && !clickIgnored()) detail.close();
+  });
 
   document.getElementById('detail-save').addEventListener('click', function () {
-    if (saveMemo()) changed = true;
-    MAYC.toast('メモを保存しました');
+    var item = MAYC.loadCollection().find(function (i) { return i.id === currentId; });
+    if (!item) { MAYC.toast('この名刺は見つかりませんでした'); return; }
+    if ((item.memo || '') === detailMemo.value.trim()) { MAYC.toast('メモを保存しました'); return; }
+    if (saveMemo()) { changed = true; MAYC.toast('メモを保存しました'); }
   });
 
   document.getElementById('detail-delete').addEventListener('click', function () {
     if (!currentId) return;
     if (!confirm('この名刺を削除しますか？\nこの操作は取り消せません。')) return;
-    MAYC.removeFromCollection(currentId);
+    if (!MAYC.removeFromCollection(currentId)) return;
     currentId = null;
     changed = true;
     detail.close();
@@ -337,6 +394,7 @@
 
   document.getElementById('rename-btn').addEventListener('click', function () {
     var w = MAYC.getWallet(walletId);
+    if (!w) { location.replace('collection.html'); return; }
     MAYC.askText({ title: 'ウォレット名を変更', value: w.name, okLabel: '変更' }).then(function (name) {
       if (name && MAYC.renameWallet(walletId, name)) { render(); MAYC.toast('名前を変更しました'); }
     });
@@ -344,12 +402,13 @@
 
   document.getElementById('delete-btn').addEventListener('click', function () {
     var w = MAYC.getWallet(walletId);
+    if (!w) { location.replace('collection.html'); return; }
     var n = MAYC.cardsInWallet(walletId).length;
     var msg = '「' + w.name + '」を削除しますか？' +
       (n ? '\n中の名刺（' + n + '枚）は「未分類」に移動します。' : '');
     if (!confirm(msg)) return;
-    MAYC.deleteWallet(walletId);
-    location.replace('collection.html');
+    if (MAYC.deleteWallet(walletId)) location.replace('collection.html');
+    else render();
   });
 
   searchEl.addEventListener('input', render);

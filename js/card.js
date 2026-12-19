@@ -20,35 +20,61 @@ MAYC.FIELDS = [
   { key: 'c', name: 'company',    label: '会社名',   max: 60 },
   { key: 'd', name: 'department', label: '部署',     max: 60 },
   { key: 't', name: 'title',      label: '役職',     max: 40 },
-  { key: 'p', name: 'tel',        label: '電話',     max: 24,  ascii: true },
-  { key: 'm', name: 'mobile',     label: '携帯',     max: 24,  ascii: true },
+  { key: 'p', name: 'tel',        label: '電話',     max: 24,  ascii: true, dash: true },
+  { key: 'm', name: 'mobile',     label: '携帯',     max: 24,  ascii: true, dash: true },
   { key: 'e', name: 'email',      label: 'メール',   max: 100, ascii: true }
 ];
 
 MAYC.QR_VERSION = 1;
 
-/* ０-９ Ａ-Ｚ ＠ etc. -> 0-9 A-Z @ ; long dashes -> "-" ; full-width space -> space */
-MAYC.toHalfWidth = function (s) {
-  return s
+/* ０-９ Ａ-Ｚ ＠ etc. -> 0-9 A-Z @ ; full-width space -> space.
+   With dashes = true (phone numbers only), long dashes and ー also become "-". */
+MAYC.toHalfWidth = function (s, dashes) {
+  s = s
     .replace(/[\uFF01-\uFF5E]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
-    .replace(/[ー－‐‑–—−]/g, '-')
     .replace(/\u3000/g, ' ');
+  return dashes ? s.replace(/[ー－‐‑–—−]/g, '-') : s;
 };
 
-/* Make a clean card object: only known fields, trimmed, length-limited. */
+/* Invisible and text-direction characters: a scanned card could use them to make
+   a name or number look different from what it really is. Line breaks -> space. */
+var HIDDEN_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/g;
+
+/* A plain email address: no spaces and none of ? & , ; : % < > " that could
+   add hidden recipients or text to a mailto: link. */
+MAYC.isValidEmail = function (s) {
+  return /^[A-Za-z0-9.!#$'*+\/=^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(s);
+};
+
+/* Cut to "max" characters without splitting an emoji or rare kanji in half */
+function cut(s, max) {
+  var chars = Array.from(s);
+  return chars.length > max ? chars.slice(0, max).join('').trim() : s;
+}
+
+/* Make a clean card object: only known fields, trimmed, length-limited.
+   An email that isn't a plain address is dropped. */
 MAYC.cleanCard = function (data) {
   var card = {};
   MAYC.FIELDS.forEach(function (f) {
     var v = data && data[f.name];
     v = typeof v === 'string' ? v : '';
-    if (f.ascii) v = MAYC.toHalfWidth(v);
-    card[f.name] = v.trim().slice(0, f.max);
+    v = v.replace(/[\t\n\r]+/g, ' ').replace(HIDDEN_CHARS, '');
+    if (f.ascii) v = MAYC.toHalfWidth(v, f.dash);
+    card[f.name] = cut(v.trim(), f.max);
   });
+  if (card.email && !MAYC.isValidEmail(card.email)) card.email = '';
   return card;
 };
 
+/* nothing filled in at all */
 MAYC.isCardEmpty = function (card) {
   return !card || (!card.name && !card.company);
+};
+
+/* has everything a QR code needs (other phones reject cards without both) */
+MAYC.isCardComplete = function (card) {
+  return !!(card && card.name && card.company);
 };
 
 /* ---------- QR payload: card data <-> short JSON text ---------- */
@@ -85,10 +111,11 @@ function el(tag, className, text) {
 }
 
 /* Long text gets a smaller font so it stays on the card.
-   Up to "fits" characters keep the normal size (in cqw); longer text shrinks, never below "min". */
+   Up to "fits" characters keep the normal size (in card units, 1 = 1% of the
+   card width, see --u in style.css); longer text shrinks, never below "min". */
 function fitText(node, text, fits, size, min) {
   var len = Array.from(text).length;
-  if (len > fits) node.style.fontSize = Math.max(min, size * fits / len).toFixed(2) + 'cqw';
+  if (len > fits) node.style.fontSize = 'calc(' + Math.max(min, size * fits / len).toFixed(2) + ' * var(--u))';
 }
 
 /* Draw a card into "target" (a .card-wrap element). */
@@ -114,7 +141,11 @@ MAYC.renderCard = function (card, target) {
   var company = el('p', 'm-company', card.company);
   fitText(company, card.company, 14, 4, 2.8);
   org.appendChild(company);
-  if (card.department) org.appendChild(el('p', 'm-dept', card.department));
+  if (card.department) {
+    var dept = el('p', 'm-dept', card.department);
+    fitText(dept, card.department, 22, 2.7, 2.1);
+    org.appendChild(dept);
+  }
   body.appendChild(org);
 
   /* title, name (with furigana), romaji */
@@ -164,8 +195,10 @@ MAYC.toast = function (message) {
   if (!t) {
     t = el('div', 'toast');
     t.setAttribute('role', 'status');
-    document.body.appendChild(t);
   }
+  /* an open dialog sits above everything else, so the toast must go inside it */
+  var host = document.querySelector('dialog[open]') || document.body;
+  if (t.parentNode !== host) host.appendChild(t);
   t.textContent = message;
   t.classList.add('show');
   clearTimeout(toastTimer);

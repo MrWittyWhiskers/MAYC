@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbf1f3">
+  <meta name="color-scheme" content="only light">
+  <meta name="format-detection" content="telephone=no, email=no, address=no">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self';">
   <title>MAYC - 名刺交換</title>
   <link rel="stylesheet" href="css/style.css">
@@ -32,7 +34,7 @@
       </div>
       <div id="show-empty" class="empty" hidden>
         <span class="big">名刺がまだありません</span>
-        QRコードを表示するには、先に名刺を作成してください。
+        QRコードを表示するには、氏名と会社名を入れた名刺を作成してください。
         <div class="btn-stack"><a class="btn primary" href="edit.html">名刺を作成</a></div>
       </div>
     </section>
@@ -43,7 +45,10 @@
         <div class="camera">
           <video id="video" playsinline muted></video>
           <div class="frame" aria-hidden="true"></div>
-          <div class="cam-msg" id="cam-msg">カメラを起動しています…</div>
+          <div class="cam-msg" id="cam-msg">
+            <span id="cam-msg-text">カメラを起動しています…</span>
+            <button class="btn ghost small" id="cam-retry" type="button" hidden>カメラを再開</button>
+          </div>
         </div>
         <p class="status" id="status" role="status">相手のQRコードを枠の中に写してください</p>
         <div class="btn-stack">
@@ -57,6 +62,10 @@
       <div id="scan-result" hidden>
         <p class="lead" id="result-lead">名刺を読み取りました</p>
         <div class="card-wrap" id="result-card"></div>
+        <div class="diff" id="result-diff" hidden>
+          <p class="diff-title">保存すると、次の内容が変わります</p>
+          <dl class="info-list" id="result-diff-list"></dl>
+        </div>
         <div class="form-group">
           <label class="field">
             <span class="label">保存先のウォレット</span>

@@ -40,7 +40,9 @@
     var bad = [];
     if (setError('name', !card.name)) bad.push('name');
     if (setError('company', !card.company)) bad.push('company');
-    var emailBad = card.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(card.email);
+    /* check what was typed: a bad address is dropped by cleanCard, never saved */
+    var typedEmail = MAYC.toHalfWidth(form.elements.email.value).trim();
+    var emailBad = typedEmail && !MAYC.isValidEmail(typedEmail);
     if (setError('email', !!emailBad)) bad.push('email');
 
     if (bad.length) {
@@ -49,18 +51,28 @@
       return;
     }
 
-    if (MAYC.saveMyCard(card)) location.href = 'index.html';
+    if (MAYC.saveMyCard(card)) {
+      leaving = true;
+      location.href = 'index.html';
+    }
   });
 
   /* キャンセル / back arrow: ask first if something was changed */
   var original = JSON.stringify(readForm());
+  var leaving = false;
+  function isDirty() { return !leaving && JSON.stringify(readForm()) !== original; }
+
   document.querySelectorAll('a[href="index.html"]').forEach(function (link) {
     link.addEventListener('click', function (e) {
-      if (JSON.stringify(readForm()) !== original &&
-          !confirm('変更が保存されていません。破棄してもよろしいですか？')) {
-        e.preventDefault();
-      }
+      if (!isDirty()) return;
+      if (confirm('変更が保存されていません。破棄してもよろしいですか？')) leaving = true;
+      else e.preventDefault();
     });
+  });
+
+  /* closing the tab, the browser's back button, reloading */
+  window.addEventListener('beforeunload', function (e) {
+    if (isDirty()) { e.preventDefault(); e.returnValue = ''; }
   });
 
   updatePreview();

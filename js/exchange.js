@@ -7,6 +7,8 @@
 
   var video = document.getElementById('video');
   var camMsg = document.getElementById('cam-msg');
+  var camMsgText = document.getElementById('cam-msg-text');
+  var camRetry = document.getElementById('cam-retry');
   var statusEl = document.getElementById('status');
   var work = document.getElementById('work');
   var workCtx = work.getContext('2d', { willReadFrequently: true });
@@ -16,6 +18,14 @@
   var scanning = false;
   var scannedCard = null;
   var lastBadAt = 0;
+  var rafId = 0;
+
+  function camMessage(text, canRetry) {
+    camMsg.hidden = !text;
+    camMsgText.textContent = text || '';
+    camRetry.hidden = !canRetry;
+  }
+  camRetry.addEventListener('click', startScan);
 
   /* ================= tabs ================= */
 
@@ -26,7 +36,8 @@
     panelShow.hidden = scan;
     panelScan.hidden = !scan;
     history.replaceState(null, '', '#' + name);
-    if (scan) startScan(); else stopCamera();
+    if (!scan) stopCamera();
+    else if (!scannedCard) startScan();            /* keep an unsaved result */
   }
 
   tabShow.addEventListener('click', function () { showTab('show'); });
@@ -36,7 +47,7 @@
 
   function drawMyQR() {
     var card = MAYC.loadMyCard();
-    if (MAYC.isCardEmpty(card)) {
+    if (!MAYC.isCardComplete(card)) {             /* other phones need name + company */
       document.getElementById('show-empty').hidden = false;
       return;
     }
@@ -99,17 +110,16 @@
   function startScan() {
     showResult(null);
     if (stream) {
-      if (!scanning) { scanning = true; tick(); }
+      if (!scanning) { scanning = true; loop(); }
       return;
     }
     if (starting) return;
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      camMsg.textContent = 'このブラウザではカメラを使えません。「写真から読み取る」をご利用ください。';
+      camMessage('このブラウザではカメラを使えません。「写真から読み取る」をご利用ください。');
       return;
     }
-    camMsg.hidden = false;
-    camMsg.textContent = 'カメラを起動しています…';
+    camMessage('カメラを起動しています…');
     starting = true;
 
     navigator.mediaDevices.getUserMedia({
@@ -124,23 +134,37 @@
       }
       stream = s;
       video.srcObject = s;
+      /* the camera can be taken away (phone call, another app): offer a restart */
+      s.getVideoTracks().forEach(function (t) {
+        t.addEventListener('ended', function () {
+          if (stream !== s) return;
+          stopCamera();
+          if (!panelScan.hidden && !scannedCard) camMessage('カメラが停止しました。', true);
+        });
+      });
       return video.play().then(function () {
-        camMsg.hidden = true;
+        if (stream !== s) return;                   /* stopped while starting */
+        if (panelScan.hidden || scannedCard || document.hidden) { stopCamera(); return; }
+        camMessage('');
         scanning = true;
-        tick();
+        loop();
+      }, function () {
+        /* the video would not start: never keep the camera on without using it */
+        if (stream === s) stopCamera();
+        camMessage('カメラの映像を表示できませんでした。', true);
       });
     }).catch(function (err) {
       starting = false;
       var denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
-      camMsg.hidden = false;
-      camMsg.textContent = denied
+      camMessage(denied
         ? 'カメラの使用が許可されていません。ブラウザの設定でカメラを許可するか、「写真から読み取る」をご利用ください。'
-        : 'カメラを起動できませんでした。「写真から読み取る」をご利用ください。';
+        : 'カメラを起動できませんでした。「写真から読み取る」をご利用ください。', !denied);
     });
   }
 
   function stopCamera() {
     scanning = false;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
     if (stream) {
       stream.getTracks().forEach(function (t) { t.stop(); });
       stream = null;
@@ -150,7 +174,13 @@
 
   var lastScanAt = 0;
 
+  /* only ever one scan loop running */
+  function loop() {
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  }
+
   function tick() {
+    rafId = 0;
     if (!scanning) return;
     var now = Date.now();
     /* about 8 checks per second is plenty, and saves battery */
@@ -178,7 +208,7 @@
         setStatus('相手のQRコードを枠の中に写してください');
       }
     }
-    requestAnimationFrame(tick);
+    loop();
   }
 
   /* ---------- from a photo ---------- */
@@ -226,6 +256,7 @@
       return;
     }
     var known = MAYC.findInCollection(card);
+    showDiff(known && known.card, card);
     document.getElementById('result-lead').textContent = known
       ? 'この名刺はすでに名刺入れにあります。保存すると最新の内容に更新されます。'
       : '名刺を読み取りました';
@@ -234,6 +265,35 @@
     /* a card you already have stays in its wallet unless you pick another;
        a new card starts in the wallet you used last time */
     fillWalletSelect(known ? MAYC.walletOf(known) : MAYC.getLastWallet());
+  }
+
+  /* A re-scanned card replaces the saved one. Show exactly what would change
+     (e.g. phone numbers), so nothing is overwritten without you seeing it. */
+  function showDiff(oldCard, newCard) {
+    var box = document.getElementById('result-diff');
+    var list = document.getElementById('result-diff-list');
+    list.textContent = '';
+    if (oldCard) {
+      MAYC.FIELDS.forEach(function (f) {
+        var a = oldCard[f.name] || '', b = newCard[f.name] || '';
+        if (a === b) return;
+        var row = document.createElement('div');
+        var dt = document.createElement('dt');
+        dt.textContent = f.label;
+        var dd = document.createElement('dd');
+        var from = document.createElement('s');
+        from.textContent = a || '（なし）';
+        dd.appendChild(from);
+        dd.appendChild(document.createTextNode(' → '));
+        var to = document.createElement('span');
+        to.textContent = b || '（なし）';
+        dd.appendChild(to);
+        row.appendChild(dt);
+        row.appendChild(dd);
+        list.appendChild(row);
+      });
+    }
+    box.hidden = !list.childNodes.length;
   }
 
   /* ---------- wallet picker ---------- */
@@ -269,9 +329,11 @@
 
   document.getElementById('save-btn').addEventListener('click', function () {
     if (!scannedCard || walletSelect.value === NEW_WALLET) return;
-    var walletId = walletSelect.value;
-    var res = MAYC.addToCollection(scannedCard, walletId);
+    var res = MAYC.addToCollection(scannedCard, walletSelect.value);
+    if (!res) return;                               /* not saved (an alert explained why): stay here */
+    var walletId = res.item.walletId;               /* 未分類 if the wallet was deleted meanwhile */
     MAYC.setLastWallet(walletId);
+    scannedCard = null;
     location.href = 'wallet.html?id=' + encodeURIComponent(walletId) +
       '&new=' + encodeURIComponent(res.item.id);
   });
@@ -282,7 +344,9 @@
   window.addEventListener('pagehide', stopCamera);
   /* back button can restore this page from memory with the camera off: restart it */
   window.addEventListener('pageshow', function (e) {
-    if (e.persisted && !panelScan.hidden && !scannedCard) startScan();
+    if (!e.persisted) return;
+    if (scannedCard) showResult(scannedCard);        /* refresh: wallets may have changed */
+    else if (!panelScan.hidden) startScan();
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) stopCamera();

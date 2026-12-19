@@ -1,7 +1,8 @@
 /* ==========================================================
    storage.js - saves everything on this phone (localStorage)
    mayc.myCard      your own card
-   mayc.collection  cards you received: [{ id, card, memo, received, updated }]
+   mayc.collection  cards you received: [{ id, card, walletId, memo, received, updated }]
+   mayc.wallets / mayc.lastWallet  see "Wallets" below
    ========================================================== */
 
 var MAYC = window.MAYC || {};
@@ -9,7 +10,14 @@ window.MAYC = MAYC;
 
 (function () {
 
-MAYC.KEYS = { myCard: 'mayc.myCard', collection: 'mayc.collection' };
+MAYC.KEYS = {
+  myCard: 'mayc.myCard',
+  collection: 'mayc.collection',
+  wallets: 'mayc.wallets',
+  lastWallet: 'mayc.lastWallet'
+};
+MAYC.UNSORTED = 'unsorted';
+MAYC.WALLET_NAME_MAX = 30;
 
 function readJSON(key, fallback) {
   try {
@@ -47,11 +55,30 @@ MAYC.loadCollection = function () {
   var list = readJSON(MAYC.KEYS.collection, []);
   if (!Array.isArray(list)) return [];
   return list
-    .filter(function (item) { return item && item.id && item.card; })
-    .map(function (item) { item.card = MAYC.cleanCard(item.card); return item; });
+    .filter(function (item) { return item && typeof item.id === 'string' && item.card; })
+    .map(function (item) {
+      item.card = MAYC.cleanCard(item.card);
+      item.memo = typeof item.memo === 'string' ? item.memo : '';
+      if (typeof item.walletId !== 'string') item.walletId = MAYC.UNSORTED;
+      return item;
+    });
 };
 
+/* If the saved collection can't be read (damaged), keep a copy of it before
+   anything is written over it, so it could still be recovered. */
+function backupIfDamaged() {
+  var raw;
+  try { raw = localStorage.getItem(MAYC.KEYS.collection); } catch (e) { return; }
+  if (!raw) return;
+  var ok = false;
+  try { ok = Array.isArray(JSON.parse(raw)); } catch (e) { ok = false; }
+  if (!ok) {
+    try { localStorage.setItem(MAYC.KEYS.collection + '.bak', raw); } catch (e) { /* nothing more we can do */ }
+  }
+}
+
 function saveCollection(list) {
+  backupIfDamaged();
   return writeJSON(MAYC.KEYS.collection, list);
 }
 
@@ -74,20 +101,30 @@ function hasOldFields(card) {
 })();
 
 /* Two cards are "the same person" if name, company and email match,
-   ignoring spaces (山田 太郎 = 山田　太郎 = 山田太郎) and upper/lower case. */
+   ignoring spaces (山田 太郎 = 山田　太郎 = 山田太郎), upper/lower case and
+   full-width / half-width forms (ＡＢＣ = ABC, ﾀﾅｶ = タナカ).
+   When neither card has an email, the phone numbers must match too, so two
+   different people with the same name at the same company are not merged. */
 function norm(s) {
-  return (s || '').replace(/[\s\u3000]+/g, '').toLowerCase();
+  s = s || '';
+  if (s.normalize) s = s.normalize('NFKC');
+  return s.replace(/\s+/g, '').toLowerCase();
+}
+
+function digits(s) {
+  return MAYC.toHalfWidth(s || '').replace(/[^0-9]/g, '');
 }
 
 function sameCard(a, b) {
-  return norm(a.name) === norm(b.name) &&
-         norm(a.company) === norm(b.company) &&
-         norm(a.email) === norm(b.email);
+  if (norm(a.name) !== norm(b.name) || norm(a.company) !== norm(b.company)) return false;
+  if (a.email || b.email) return norm(a.email) === norm(b.email);
+  return digits(a.tel) === digits(b.tel) && digits(a.mobile) === digits(b.mobile);
 }
 
 /* Add a received card to a wallet. If it is already there, update it instead
-   (and move it to the chosen wallet).
-   Returns { item, updated } where updated = true means it replaced an old copy. */
+   (and move it to the chosen wallet; it counts as just exchanged again).
+   Returns { item, updated } where updated = true means it replaced an old copy,
+   or null if it could not be saved. */
 MAYC.addToCollection = function (card, walletId) {
   var list = MAYC.loadCollection();
   var now = new Date().toISOString();
@@ -97,8 +134,9 @@ MAYC.addToCollection = function (card, walletId) {
     existing.card = MAYC.cleanCard(card);
     existing.walletId = wallet;
     existing.updated = now;
-    saveCollection(list);
-    return { item: existing, updated: true };
+    list.splice(list.indexOf(existing), 1);
+    list.unshift(existing);                         /* newest first, like a new card */
+    return saveCollection(list) ? { item: existing, updated: true } : null;
   }
   var item = {
     id: newId('c'),
@@ -109,8 +147,7 @@ MAYC.addToCollection = function (card, walletId) {
     updated: now
   };
   list.unshift(item);
-  saveCollection(list);
-  return { item: item, updated: false };
+  return saveCollection(list) ? { item: item, updated: false } : null;
 };
 
 MAYC.findInCollection = function (card) {
@@ -137,11 +174,6 @@ MAYC.removeFromCollection = function (id) {
    A card's item.walletId says where it is; a missing or unknown
    walletId means 未分類.
    ========================================================== */
-
-MAYC.KEYS.wallets = 'mayc.wallets';
-MAYC.KEYS.lastWallet = 'mayc.lastWallet';
-MAYC.UNSORTED = 'unsorted';
-MAYC.WALLET_NAME_MAX = 30;
 
 function newId(prefix) {
   return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -190,14 +222,16 @@ MAYC.renameWallet = function (id, name) {
   return writeJSON(MAYC.KEYS.wallets, list);
 };
 
-/* Deletes the wallet; its cards are kept and move to 未分類 */
+/* Deletes the wallet; its cards are kept and move to 未分類.
+   Cards are moved first, so a failure never leaves cards pointing nowhere
+   while the wallet still exists. Returns false if anything failed. */
 MAYC.deleteWallet = function (id) {
   if (id === MAYC.UNSORTED) return false;
-  writeJSON(MAYC.KEYS.wallets, storedWallets().filter(function (w) { return w.id !== id; }));
   var list = MAYC.loadCollection();
   list.forEach(function (item) { if (item.walletId === id) item.walletId = MAYC.UNSORTED; });
-  saveCollection(list);
-  if (MAYC.getLastWallet() === id) MAYC.setLastWallet(MAYC.UNSORTED);
+  if (!saveCollection(list)) return false;
+  if (!writeJSON(MAYC.KEYS.wallets, storedWallets().filter(function (w) { return w.id !== id; }))) return false;
+  if (readJSON(MAYC.KEYS.lastWallet, null) === id) MAYC.setLastWallet(MAYC.UNSORTED);
   return true;
 };
 
@@ -206,16 +240,27 @@ MAYC.walletOf = function (item) {
   return item.walletId && MAYC.walletExists(item.walletId) ? item.walletId : MAYC.UNSORTED;
 };
 
+/* newest exchange (or re-exchange) first; missing / bad dates count as oldest */
+function exchangedAt(item) {
+  return Math.max(Date.parse(item.updated) || 0, Date.parse(item.received) || 0);
+}
+
+/* All cards grouped by wallet in one pass: { walletId: [items, newest first] } */
+MAYC.cardsByWallet = function () {
+  var groups = {};
+  MAYC.loadWallets().forEach(function (w) { groups[w.id] = []; });
+  MAYC.loadCollection().forEach(function (item) {
+    (groups[item.walletId] || groups[MAYC.UNSORTED]).push(item);
+  });
+  Object.keys(groups).forEach(function (k) {
+    groups[k].sort(function (a, b) { return exchangedAt(b) - exchangedAt(a); });
+  });
+  return groups;
+};
+
 /* cards in one wallet, newest exchange first */
 MAYC.cardsInWallet = function (walletId) {
-  var ids = {};
-  MAYC.loadWallets().forEach(function (w) { ids[w.id] = true; });
-  return MAYC.loadCollection()
-    .filter(function (item) {
-      var w = item.walletId && ids[item.walletId] ? item.walletId : MAYC.UNSORTED;
-      return w === walletId;
-    })
-    .sort(function (a, b) { return String(b.received).localeCompare(String(a.received)); });
+  return MAYC.cardsByWallet()[walletId] || [];
 };
 
 MAYC.moveCard = function (itemId, walletId) {
@@ -233,7 +278,7 @@ MAYC.getLastWallet = function () {
 };
 
 MAYC.setLastWallet = function (id) {
-  writeJSON(MAYC.KEYS.lastWallet, id);
+  return writeJSON(MAYC.KEYS.lastWallet, id);
 };
 
 })();

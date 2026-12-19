@@ -4,12 +4,13 @@
   var countEl = document.getElementById('count');
 
   function render() {
-    var total = MAYC.loadCollection().length;
+    var groups = MAYC.cardsByWallet();              /* one read for every wallet */
+    var total = Object.keys(groups).reduce(function (sum, k) { return sum + groups[k].length; }, 0);
     countEl.textContent = total ? '（' + total + '枚）' : '';
     grid.textContent = '';
 
     MAYC.loadWallets().forEach(function (w) {
-      var n = MAYC.cardsInWallet(w.id).length;
+      var n = (groups[w.id] || []).length;
       var li = document.createElement('li');
       var a = document.createElement('a');
       a.className = 'wallet-tile' + (w.fixed ? ' is-unsorted' : '');
