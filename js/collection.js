@@ -20,11 +20,15 @@
 
   function renderList() {
     var all = MAYC.loadCollection();
+
+    /* the search box only appears from 4 cards; when it hides, clear its filter too */
+    searchEl.hidden = all.length < 4;
+    if (searchEl.hidden) searchEl.value = '';
+
     var q = searchEl.value.trim();
     var items = all.filter(function (i) { return matches(i, q); });
 
     countEl.textContent = all.length ? '（' + all.length + '枚）' : '';
-    searchEl.hidden = all.length < 4;
     emptyEl.hidden = all.length > 0;
     listEl.textContent = '';
 
@@ -83,7 +87,7 @@
     detailInfo.appendChild(row);
   }
 
-  function telHref(v) { return 'tel:' + v.replace(/[^0-9+]/g, ''); }
+  function telHref(v) { return 'tel:' + MAYC.toHalfWidth(v).replace(/[^0-9+]/g, ''); }
 
   function webHref(v) {
     if (/^https?:\/\//i.test(v)) return v;
@@ -117,10 +121,28 @@
     dialog.scrollTop = 0;
   }
 
+  /* save the memo if it changed; returns true when something was saved */
+  function saveMemo() {
+    if (!currentId) return false;
+    var item = MAYC.loadCollection().find(function (i) { return i.id === currentId; });
+    var memo = detailMemo.value.trim();
+    if (!item || (item.memo || '') === memo) return false;
+    return MAYC.updateMemo(currentId, memo);
+  }
+
   function closeDetail() {
     dialog.close();
-    currentId = null;
   }
+
+  /* runs however the sheet closes (閉じる, backdrop, Esc / back gesture):
+     the memo is saved automatically, so it can't be lost */
+  dialog.addEventListener('close', function () {
+    if (saveMemo()) {
+      MAYC.toast('メモを保存しました');
+      renderList();
+    }
+    currentId = null;
+  });
 
   document.getElementById('detail-close').addEventListener('click', closeDetail);
 
@@ -130,16 +152,15 @@
   });
 
   document.getElementById('detail-save').addEventListener('click', function () {
-    if (currentId && MAYC.updateMemo(currentId, detailMemo.value.trim())) {
-      MAYC.toast('メモを保存しました');
-      renderList();
-    }
+    if (saveMemo()) renderList();
+    MAYC.toast('メモを保存しました');
   });
 
   document.getElementById('detail-delete').addEventListener('click', function () {
     if (!currentId) return;
     if (!confirm('この名刺を削除しますか？\nこの操作は取り消せません。')) return;
     MAYC.removeFromCollection(currentId);
+    currentId = null;            /* nothing left to save on close */
     closeDetail();
     renderList();
     MAYC.toast('名刺を削除しました');
@@ -148,6 +169,11 @@
   searchEl.addEventListener('input', renderList);
 
   renderList();
+
+  /* back button can show an old copy of this page: redraw it */
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted) renderList();
+  });
 
   /* exchange.html sends us here with ?new=<id> right after saving a card */
   var newId = new URLSearchParams(location.search).get('new');

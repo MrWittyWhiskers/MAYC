@@ -6,8 +6,11 @@
 var MAYC = window.MAYC || {};
 window.MAYC = MAYC;
 
+(function () {
+
 /* Every field of a card. "key" is the short name used inside the QR code
-   (short keys keep the QR code small). */
+   (short keys keep the QR code small). "ascii" fields are converted from
+   full-width characters (０９０－１２３４) to normal ones (090-1234). */
 MAYC.FIELDS = [
   { key: 'n', name: 'name',       label: '氏名',         max: 40 },
   { key: 'f', name: 'furigana',   label: 'ふりがな',     max: 60 },
@@ -15,24 +18,36 @@ MAYC.FIELDS = [
   { key: 'c', name: 'company',    label: '会社名',       max: 60 },
   { key: 'd', name: 'department', label: '部署',         max: 60 },
   { key: 't', name: 'title',      label: '役職',         max: 40 },
-  { key: 'z', name: 'zip',        label: '郵便番号',     max: 10 },
+  { key: 'z', name: 'zip',        label: '郵便番号',     max: 10,  ascii: true },
   { key: 'a', name: 'address',    label: '住所',         max: 120 },
-  { key: 'p', name: 'tel',        label: '電話',         max: 24 },
-  { key: 'm', name: 'mobile',     label: '携帯',         max: 24 },
-  { key: 'x', name: 'fax',        label: 'FAX',          max: 24 },
-  { key: 'e', name: 'email',      label: 'メール',       max: 100 },
-  { key: 'w', name: 'web',        label: 'ウェブサイト', max: 120 }
+  { key: 'p', name: 'tel',        label: '電話',         max: 24,  ascii: true },
+  { key: 'm', name: 'mobile',     label: '携帯',         max: 24,  ascii: true },
+  { key: 'x', name: 'fax',        label: 'FAX',          max: 24,  ascii: true },
+  { key: 'e', name: 'email',      label: 'メール',       max: 100, ascii: true },
+  { key: 'w', name: 'web',        label: 'ウェブサイト', max: 120, ascii: true }
 ];
 
 MAYC.QR_VERSION = 1;
+
+/* ０-９ Ａ-Ｚ ＠ etc. -> 0-9 A-Z @ ; long dashes -> "-" ; full-width space -> space */
+MAYC.toHalfWidth = function (s) {
+  return s
+    .replace(/[\uFF01-\uFF5E]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+    .replace(/[ー－‐‑–—−]/g, '-')
+    .replace(/\u3000/g, ' ');
+};
 
 /* Make a clean card object: only known fields, trimmed, length-limited. */
 MAYC.cleanCard = function (data) {
   var card = {};
   MAYC.FIELDS.forEach(function (f) {
     var v = data && data[f.name];
-    card[f.name] = (typeof v === 'string' ? v : '').trim().slice(0, f.max);
+    v = typeof v === 'string' ? v : '';
+    if (f.ascii) v = MAYC.toHalfWidth(v);
+    card[f.name] = v.trim().slice(0, f.max);
   });
+  /* 1500001 -> 150-0001 */
+  if (/^\d{7}$/.test(card.zip)) card.zip = card.zip.slice(0, 3) + '-' + card.zip.slice(3);
   return card;
 };
 
@@ -73,6 +88,13 @@ function el(tag, className, text) {
   return node;
 }
 
+/* Long text gets a smaller font so it stays on the card.
+   Up to "fits" characters keep the normal size (in cqw); longer text shrinks, never below "min". */
+function fitText(node, text, fits, size, min) {
+  var len = Array.from(text).length;
+  if (len > fits) node.style.fontSize = Math.max(min, size * fits / len).toFixed(2) + 'cqw';
+}
+
 /* Draw a card into "target" (a .card-wrap element). */
 MAYC.renderCard = function (card, target) {
   target.textContent = '';
@@ -93,7 +115,9 @@ MAYC.renderCard = function (card, target) {
 
   /* company + department */
   var org = el('div', 'm-org');
-  org.appendChild(el('p', 'm-company', card.company));
+  var company = el('p', 'm-company', card.company);
+  fitText(company, card.company, 14, 4, 2.8);
+  org.appendChild(company);
   if (card.department) org.appendChild(el('p', 'm-dept', card.department));
   body.appendChild(org);
 
@@ -101,6 +125,7 @@ MAYC.renderCard = function (card, target) {
   var person = el('div', 'm-person');
   if (card.title) person.appendChild(el('p', 'm-title', card.title));
   var name = el('p', 'm-name');
+  fitText(name, card.name, 6, 7.4, 3.6);
   if (card.furigana) {
     var ruby = document.createElement('ruby');
     ruby.appendChild(document.createTextNode(card.name));
@@ -162,6 +187,9 @@ MAYC.toast = function (message) {
   }
   t.textContent = message;
   t.classList.add('show');
-  clearTimeout(MAYC._toastTimer);
-  MAYC._toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2200);
 };
+var toastTimer;
+
+})();

@@ -148,15 +148,19 @@
     }
   }
 
+  var lastScanAt = 0;
+
   function tick() {
     if (!scanning) return;
-    if (video.readyState >= 2 && video.videoWidth) {
+    var now = Date.now();
+    /* about 8 checks per second is plenty, and saves battery */
+    if (now - lastScanAt >= 120 && video.readyState >= 2 && video.videoWidth) {
+      lastScanAt = now;
       /* scan a smaller copy of the frame: much faster on phones */
       var scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
       var w = Math.round(video.videoWidth * scale);
       var h = Math.round(video.videoHeight * scale);
-      work.width = w;
-      work.height = h;
+      if (work.width !== w || work.height !== h) { work.width = w; work.height = h; }
       workCtx.drawImage(video, 0, 0, w, h);
       var result = findCard(w, h, false);
       if (result.found) {
@@ -166,11 +170,12 @@
           showResult(result.card);
           return;
         }
-        var now = Date.now();
-        if (now - lastBadAt > 1500) {
-          lastBadAt = now;
-          setStatus('MAYCの名刺QRコードではありません', true);
-        }
+        lastBadAt = now;
+        setStatus('MAYCの名刺QRコードではありません', true);
+      } else if (lastBadAt && now - lastBadAt > 3000) {
+        /* the wrong code is gone: back to the normal hint */
+        lastBadAt = 0;
+        setStatus('相手のQRコードを枠の中に写してください');
       }
     }
     requestAnimationFrame(tick);
@@ -238,6 +243,10 @@
 
   /* release the camera when leaving the page */
   window.addEventListener('pagehide', stopCamera);
+  /* back button can restore this page from memory with the camera off: restart it */
+  window.addEventListener('pageshow', function (e) {
+    if (e.persisted && !panelScan.hidden && !scannedCard) startScan();
+  });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) stopCamera();
     else if (!panelScan.hidden && !scannedCard) startScan();

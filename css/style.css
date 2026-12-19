@@ -24,6 +24,9 @@
 
 * { box-sizing: border-box; }
 
+/* the hidden attribute always wins over display rules set by classes */
+[hidden] { display: none !important; }
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {
@@ -250,10 +253,11 @@ body {
 
 .meishi .m-name {
   margin: 0.2cqw 0 0;
-  font-size: 7.4cqw;
+  font-size: 7.4cqw;      /* card.js makes long names smaller */
   font-weight: 600;
   letter-spacing: 0.14em;
   line-height: 1.25;
+  white-space: nowrap;
 }
 
 .meishi .m-name rt {

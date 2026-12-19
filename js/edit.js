@@ -67,5 +67,16 @@
     if (MAYC.saveMyCard(card)) location.href = 'index.html';
   });
 
+  /* キャンセル / back arrow: ask first if something was changed */
+  var original = JSON.stringify(readForm());
+  document.querySelectorAll('a[href="index.html"]').forEach(function (link) {
+    link.addEventListener('click', function (e) {
+      if (JSON.stringify(readForm()) !== original &&
+          !confirm('変更が保存されていません。破棄してもよろしいですか？')) {
+        e.preventDefault();
+      }
+    });
+  });
+
   updatePreview();
 })();

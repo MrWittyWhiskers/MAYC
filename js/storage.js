@@ -7,6 +7,8 @@
 var MAYC = window.MAYC || {};
 window.MAYC = MAYC;
 
+(function () {
+
 MAYC.KEYS = { myCard: 'mayc.myCard', collection: 'mayc.collection' };
 
 function readJSON(key, fallback) {
@@ -51,9 +53,16 @@ function saveCollection(list) {
   return writeJSON(MAYC.KEYS.collection, list);
 }
 
-/* Two cards are "the same person" if name, company and email match. */
+/* Two cards are "the same person" if name, company and email match,
+   ignoring spaces (山田 太郎 = 山田　太郎 = 山田太郎) and upper/lower case. */
+function norm(s) {
+  return (s || '').replace(/[\s\u3000]+/g, '').toLowerCase();
+}
+
 function sameCard(a, b) {
-  return a.name === b.name && a.company === b.company && a.email === b.email;
+  return norm(a.name) === norm(b.name) &&
+         norm(a.company) === norm(b.company) &&
+         norm(a.email) === norm(b.email);
 }
 
 /* Add a received card. If it is already there, update it instead.
@@ -96,3 +105,5 @@ MAYC.removeFromCollection = function (id) {
   var list = MAYC.loadCollection().filter(function (i) { return i.id !== id; });
   return saveCollection(list);
 };
+
+})();
