@@ -295,11 +295,9 @@ body {
   background: var(--rose);
 }
 
-/* contact block: bottom row, address left / numbers right */
+/* contact block: TEL / 携帯 / Mail at the bottom, one line each */
 .meishi .m-contact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 4cqw;
+  max-width: 70%;
   margin-top: auto;
   padding-top: 1.6cqw;
   color: var(--ink);
@@ -309,22 +307,11 @@ body {
   letter-spacing: 0.03em;
 }
 
-.meishi .m-contact.single { grid-template-columns: minmax(0, 1fr); }
-
 .meishi .m-contact span {
   display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* address may wrap to 2 lines, then is cut with "…" */
-.meishi .m-contact .addr-text {
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .meishi .m-contact b {

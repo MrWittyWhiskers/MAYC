@@ -89,12 +89,6 @@
 
   function telHref(v) { return 'tel:' + MAYC.toHalfWidth(v).replace(/[^0-9+]/g, ''); }
 
-  function webHref(v) {
-    if (/^https?:\/\//i.test(v)) return v;
-    if (/^[\w.-]+\.[a-z]{2,}(\/.*)?$/i.test(v)) return 'https://' + v;
-    return null; /* not a normal web address: show as plain text */
-  }
-
   function openDetail(id) {
     var item = MAYC.loadCollection().find(function (i) { return i.id === id; });
     if (!item) return;
@@ -110,10 +104,7 @@
     infoRow('役職', c.title);
     infoRow('電話', c.tel, c.tel && telHref(c.tel));
     infoRow('携帯', c.mobile, c.mobile && telHref(c.mobile));
-    infoRow('FAX', c.fax);
     infoRow('メール', c.email, c.email && 'mailto:' + c.email);
-    infoRow('ウェブ', c.web, c.web && webHref(c.web));
-    infoRow('住所', (c.zip ? '〒' + c.zip + ' ' : '') + c.address);
     infoRow('交換日', MAYC.formatDate(item.received));
     detailMemo.value = item.memo || '';
 

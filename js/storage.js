@@ -46,12 +46,32 @@ MAYC.saveMyCard = function (card) {
 MAYC.loadCollection = function () {
   var list = readJSON(MAYC.KEYS.collection, []);
   if (!Array.isArray(list)) return [];
-  return list.filter(function (item) { return item && item.id && item.card; });
+  return list
+    .filter(function (item) { return item && item.id && item.card; })
+    .map(function (item) { item.card = MAYC.cleanCard(item.card); return item; });
 };
 
 function saveCollection(list) {
   return writeJSON(MAYC.KEYS.collection, list);
 }
+
+/* One-time cleanup: fields that no longer exist (FAX, website, postcode,
+   address) are deleted from storage, not just hidden. Only writes if needed. */
+function hasOldFields(card) {
+  return card && Object.keys(card).some(function (k) {
+    return !MAYC.FIELDS.some(function (f) { return f.name === k; });
+  });
+}
+
+(function cleanOldFields() {
+  var mine = readJSON(MAYC.KEYS.myCard, null);
+  if (hasOldFields(mine)) writeJSON(MAYC.KEYS.myCard, MAYC.cleanCard(mine));
+
+  var raw = readJSON(MAYC.KEYS.collection, []);
+  if (Array.isArray(raw) && raw.some(function (i) { return i && hasOldFields(i.card); })) {
+    saveCollection(MAYC.loadCollection());
+  }
+})();
 
 /* Two cards are "the same person" if name, company and email match,
    ignoring spaces (山田 太郎 = 山田　太郎 = 山田太郎) and upper/lower case. */

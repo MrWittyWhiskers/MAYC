@@ -10,21 +10,19 @@ window.MAYC = MAYC;
 
 /* Every field of a card. "key" is the short name used inside the QR code
    (short keys keep the QR code small). "ascii" fields are converted from
-   full-width characters (０９０－１２３４) to normal ones (090-1234). */
+   full-width characters (０９０－１２３４) to normal ones (090-1234).
+   Retired keys - never reuse them, old QR codes may still contain them:
+   z (postcode), a (address), x (FAX), w (website). */
 MAYC.FIELDS = [
-  { key: 'n', name: 'name',       label: '氏名',         max: 40 },
-  { key: 'f', name: 'furigana',   label: 'ふりがな',     max: 60 },
-  { key: 'r', name: 'romaji',     label: 'ローマ字',     max: 60 },
-  { key: 'c', name: 'company',    label: '会社名',       max: 60 },
-  { key: 'd', name: 'department', label: '部署',         max: 60 },
-  { key: 't', name: 'title',      label: '役職',         max: 40 },
-  { key: 'z', name: 'zip',        label: '郵便番号',     max: 10,  ascii: true },
-  { key: 'a', name: 'address',    label: '住所',         max: 120 },
-  { key: 'p', name: 'tel',        label: '電話',         max: 24,  ascii: true },
-  { key: 'm', name: 'mobile',     label: '携帯',         max: 24,  ascii: true },
-  { key: 'x', name: 'fax',        label: 'FAX',          max: 24,  ascii: true },
-  { key: 'e', name: 'email',      label: 'メール',       max: 100, ascii: true },
-  { key: 'w', name: 'web',        label: 'ウェブサイト', max: 120, ascii: true }
+  { key: 'n', name: 'name',       label: '氏名',     max: 40 },
+  { key: 'f', name: 'furigana',   label: 'ふりがな', max: 60 },
+  { key: 'r', name: 'romaji',     label: 'ローマ字', max: 60 },
+  { key: 'c', name: 'company',    label: '会社名',   max: 60 },
+  { key: 'd', name: 'department', label: '部署',     max: 60 },
+  { key: 't', name: 'title',      label: '役職',     max: 40 },
+  { key: 'p', name: 'tel',        label: '電話',     max: 24,  ascii: true },
+  { key: 'm', name: 'mobile',     label: '携帯',     max: 24,  ascii: true },
+  { key: 'e', name: 'email',      label: 'メール',   max: 100, ascii: true }
 ];
 
 MAYC.QR_VERSION = 1;
@@ -46,8 +44,6 @@ MAYC.cleanCard = function (data) {
     if (f.ascii) v = MAYC.toHalfWidth(v);
     card[f.name] = v.trim().slice(0, f.max);
   });
-  /* 1500001 -> 150-0001 */
-  if (/^\d{7}$/.test(card.zip)) card.zip = card.zip.slice(0, 3) + '-' + card.zip.slice(3);
   return card;
 };
 
@@ -140,31 +136,16 @@ MAYC.renderCard = function (card, target) {
   if (card.romaji) person.appendChild(el('p', 'm-romaji', card.romaji));
   body.appendChild(person);
 
-  /* contact block: left = address + web, right = phone numbers + mail */
-  function contactLine(label, value) {
+  /* contact block: TEL / 携帯 / Mail, one line each */
+  var contact = el('div', 'm-contact');
+  [['TEL', card.tel], ['携帯', card.mobile], ['Mail', card.email]].forEach(function (l) {
+    if (!l[1]) return;
     var line = el('span');
-    line.appendChild(el('b', null, label));
-    line.appendChild(document.createTextNode(value));
-    return line;
-  }
-
-  var left = el('div', 'addr');
-  if (card.zip || card.address) {
-    left.appendChild(el('span', 'addr-text', (card.zip ? '〒' + card.zip + ' ' : '') + card.address));
-  }
-  if (card.web) left.appendChild(contactLine('Web', card.web));
-
-  var right = el('div', 'nums');
-  [['TEL', card.tel], ['携帯', card.mobile], ['FAX', card.fax], ['Mail', card.email]]
-    .forEach(function (l) { if (l[1]) right.appendChild(contactLine(l[0], l[1])); });
-
-  var columns = [left, right].filter(function (c) { return c.childNodes.length; });
-  if (columns.length) {
-    var contact = el('div', 'm-contact');
-    columns.forEach(function (c) { contact.appendChild(c); });
-    if (columns.length === 1) contact.classList.add('single');
-    body.appendChild(contact);
-  }
+    line.appendChild(el('b', null, l[0]));
+    line.appendChild(document.createTextNode(l[1]));
+    contact.appendChild(line);
+  });
+  if (contact.childNodes.length) body.appendChild(contact);
 
   meishi.setAttribute('aria-label', card.company + ' ' + card.name + ' の名刺');
   return meishi;

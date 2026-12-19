@@ -21,20 +21,6 @@
     MAYC.renderCard(readForm(), preview);
   }
 
-  /* 1000001 -> 100-0001 ; full-width digits -> half-width */
-  function formatZip(value) {
-    var v = value.replace(/[０-９]/g, function (c) {
-      return String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
-    }).replace(/[^0-9]/g, '');
-    if (v.length === 7) return v.slice(0, 3) + '-' + v.slice(3);
-    return value;
-  }
-
-  form.elements.zip.addEventListener('blur', function () {
-    this.value = formatZip(this.value);
-    updatePreview();
-  });
-
   form.addEventListener('input', function (e) {
     var field = e.target.closest('.field');
     if (field) field.classList.remove('has-error');
@@ -49,7 +35,6 @@
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    form.elements.zip.value = formatZip(form.elements.zip.value);
     var card = readForm();
 
     var bad = [];
