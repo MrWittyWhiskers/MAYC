@@ -1,0 +1,708 @@
+/* ==========================================================
+   MAYC - 名刺交換アプリ
+   Theme: white with a tint of reddish pink
+   ========================================================== */
+
+:root {
+  /* theme colours */
+  --paper: #ffffff;          /* card paper */
+  --blush: #fbf1f3;          /* app background: white with a pink tint */
+  --blush-2: #f5dfe4;        /* borders, soft fills */
+  --rose: #c93b62;           /* reddish pink: main accent */
+  --rose-dark: #9e2547;      /* pressed / strong text accent */
+  --rose-soft: #f3c9d4;      /* seigaiha lines, light accents */
+  --ink: #2a2326;            /* main text (sumi) */
+  --ink-2: #6b5f63;          /* secondary text */
+  --ink-3: #a3979b;          /* hints, placeholders */
+
+  --font-ui: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+  --font-card: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", "MS PMincho", serif;
+
+  --radius: 14px;
+  --shadow-card: 0 1px 2px rgba(80, 20, 40, 0.08), 0 8px 24px rgba(80, 20, 40, 0.10);
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--blush);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---------- page frame ---------- */
+
+.page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 8px) 18px calc(env(safe-area-inset-bottom) + 28px);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  margin-bottom: 8px;
+}
+
+.topbar h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.topbar .back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -8px;
+  border-radius: 50%;
+  color: var(--rose);
+  font-size: 26px;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.topbar .back:active { background: var(--blush-2); }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand .dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--rose);
+}
+
+.lead {
+  margin: 4px 0 18px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.section-title {
+  margin: 28px 0 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 12px 18px;
+  border: 1.5px solid var(--rose);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--rose-dark);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.btn:active { transform: scale(0.98); background: var(--blush); }
+
+.btn.primary {
+  background: var(--rose);
+  border-color: var(--rose);
+  color: #fff;
+}
+
+.btn.primary:active { background: var(--rose-dark); }
+
+.btn.ghost {
+  border-color: var(--blush-2);
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.btn.danger {
+  border-color: #e3b5c0;
+  color: #b3263f;
+  font-weight: 500;
+}
+
+.btn .icon { font-size: 20px; line-height: 1; }
+
+.btn-stack { display: grid; gap: 12px; margin-top: 24px; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* ==========================================================
+   THE BUSINESS CARD (名刺) - 91 x 55 mm, horizontal
+   Sizes use cqw so everything scales with the card width.
+   ========================================================== */
+
+.card-wrap {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.meishi {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 91 / 55;
+  overflow: hidden;
+  border-radius: 1.4cqw;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  font-family: var(--font-card);
+}
+
+/* seigaiha (青海波) wave band along the bottom, in faint pink */
+.meishi::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10%;
+  --w: var(--rose-soft);
+  --p: var(--paper);
+  background-image:
+    radial-gradient(circle at 50% 100%, var(--p) 0 1.6cqw, var(--w) 1.6cqw 1.9cqw, var(--p) 1.9cqw 2.6cqw, var(--w) 2.6cqw 2.9cqw, var(--p) 2.9cqw 3.6cqw, var(--w) 3.6cqw 3.9cqw, transparent 3.9cqw),
+    radial-gradient(circle at 50% 100%, var(--p) 0 1.6cqw, var(--w) 1.6cqw 1.9cqw, var(--p) 1.9cqw 2.6cqw, var(--w) 2.6cqw 2.9cqw, var(--p) 2.9cqw 3.6cqw, var(--w) 3.6cqw 3.9cqw, transparent 3.9cqw);
+  background-size: 7.8cqw 3.9cqw;
+  background-position: 0 0, 3.9cqw 1.95cqw;
+  opacity: 0.9;
+}
+
+/* rising circle motif, top-right corner */
+.meishi::after {
+  content: "";
+  position: absolute;
+  top: -9cqw;
+  right: -9cqw;
+  width: 26cqw;
+  height: 26cqw;
+  border-radius: 50%;
+  background: var(--rose);
+  opacity: 0.92;
+}
+
+.meishi .m-body {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 5.4cqw 6.5cqw 8cqw;
+}
+
+.meishi .m-org {
+  max-width: 68%;
+}
+
+.meishi .m-company {
+  margin: 0;
+  font-size: 4cqw;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+}
+
+.meishi .m-dept {
+  margin: 0.8cqw 0 0;
+  color: var(--ink-2);
+  font-size: 2.7cqw;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+}
+
+.meishi .m-person {
+  margin-top: 2.6cqw;
+}
+
+.meishi .m-title {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 2.7cqw;
+  letter-spacing: 0.1em;
+}
+
+.meishi .m-name {
+  margin: 0.2cqw 0 0;
+  font-size: 7.4cqw;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.25;
+}
+
+.meishi .m-name rt {
+  color: var(--ink-2);
+  font-size: 2.2cqw;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+
+/* furigana shown on its own line when ruby is not used */
+.meishi .m-kana {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 2.4cqw;
+  letter-spacing: 0.12em;
+}
+
+.meishi .m-romaji {
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  margin: 1cqw 0 0;
+  color: var(--rose);
+  font-family: var(--font-ui);
+  font-size: 2.5cqw;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.meishi .m-romaji::before {
+  content: "";
+  width: 5cqw;
+  height: 0.3cqw;
+  background: var(--rose);
+}
+
+/* contact block: bottom row, address left / numbers right */
+.meishi .m-contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 4cqw;
+  margin-top: auto;
+  padding-top: 1.6cqw;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 2cqw;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+}
+
+.meishi .m-contact.single { grid-template-columns: minmax(0, 1fr); }
+
+.meishi .m-contact span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* address may wrap to 2 lines, then is cut with "…" */
+.meishi .m-contact .addr-text {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.meishi .m-contact b {
+  display: inline-block;
+  min-width: 4.6cqw;
+  margin-right: 1cqw;
+  color: var(--rose);
+  font-weight: 600;
+}
+
+/* empty card (no details yet) */
+.meishi.is-empty .m-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.2cqw;
+}
+
+.meishi .m-placeholder {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 4.2cqw;
+  letter-spacing: 0.14em;
+}
+
+.meishi .m-line {
+  height: 1.6cqw;
+  border-radius: 1cqw;
+  background: var(--blush);
+}
+
+.meishi .m-line.w60 { width: 60%; }
+.meishi .m-line.w40 { width: 40%; }
+.meishi .m-line.w30 { width: 30%; }
+
+/* ---------- home ---------- */
+
+.hint {
+  margin: 14px 0 0;
+  color: var(--ink-3);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ---------- forms (edit) ---------- */
+
+.preview-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0 -18px;
+  padding: 10px 18px 14px;
+  background: linear-gradient(var(--blush) 85%, rgba(251, 241, 243, 0));
+}
+
+.form-group {
+  margin-top: 22px;
+  padding: 6px 16px;
+  border-radius: var(--radius);
+  background: var(--paper);
+  border: 1px solid var(--blush-2);
+}
+
+.form-group legend,
+.form-group .legend {
+  float: left;           /* puts the legend inside the box, not on its border */
+  width: 100%;
+  padding: 14px 0 4px;
+  color: var(--rose-dark);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+fieldset.form-group { margin-inline: 0; min-width: 0; }
+
+.form-group legend + .field { clear: both; }
+
+.field {
+  display: block;
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--blush);
+}
+
+.field:last-child { border-bottom: 0; }
+
+.field .label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.field .req {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--rose);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.field input,
+.field textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1.5px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px; /* 16px+ stops iPhone from zooming on focus */
+  outline: none;
+}
+
+.field input:focus,
+.field textarea:focus { border-bottom-color: var(--rose); }
+
+.field input::placeholder,
+.field textarea::placeholder { color: var(--ink-3); }
+
+.field.has-error input { border-bottom-color: #d33a4f; }
+
+.field .error {
+  display: none;
+  margin: 4px 0 0;
+  color: #d33a4f;
+  font-size: 12px;
+}
+
+.field.has-error .error { display: block; }
+
+.form-actions {
+  position: sticky;
+  bottom: 0;
+  margin: 26px -18px 0;
+  padding: 12px 18px calc(env(safe-area-inset-bottom) + 12px);
+  background: linear-gradient(rgba(251, 241, 243, 0), var(--blush) 30%);
+}
+
+/* ---------- collection ---------- */
+
+.count {
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.toolbar { margin-bottom: 18px; }
+
+.search {
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--blush-2);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.search:focus { border-color: var(--rose); }
+
+.card-list {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card-item .meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  padding: 0 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.card-item:active .meishi { transform: scale(0.985); }
+
+.empty {
+  padding: 36px 20px;
+  border: 1.5px dashed var(--rose-soft);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-size: 14px;
+  text-align: center;
+}
+
+.empty .big {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* detail sheet */
+dialog.sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--blush);
+  color: var(--ink);
+}
+
+dialog.sheet::backdrop { background: rgba(42, 20, 28, 0.45); }
+
+.sheet-inner {
+  padding: 10px 18px calc(env(safe-area-inset-bottom) + 20px);
+  outline: none;
+}
+
+.sheet-grip {
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 12px;
+  border-radius: 3px;
+  background: var(--rose-soft);
+}
+
+.info-list {
+  margin: 18px 0 0;
+  padding: 4px 16px;
+  border-radius: var(--radius);
+  background: var(--paper);
+  border: 1px solid var(--blush-2);
+}
+
+.info-list div {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 8px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--blush);
+  font-size: 15px;
+}
+
+.info-list div:last-child { border-bottom: 0; }
+
+.info-list dt { color: var(--ink-3); font-size: 13px; }
+
+.info-list dd { margin: 0; overflow-wrap: anywhere; }
+
+.info-list a { color: var(--rose-dark); }
+
+/* ---------- exchange ---------- */
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--blush-2);
+}
+
+.tabs button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--paper);
+  color: var(--rose-dark);
+  box-shadow: 0 1px 4px rgba(80, 20, 40, 0.12);
+}
+
+.panel { margin-top: 20px; }
+.panel[hidden] { display: none; }
+
+.qr-box {
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+
+.qr-box canvas {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.qr-box .qr-name {
+  margin: 14px 0 0;
+  font-family: var(--font-card);
+  font-size: 17px;
+  letter-spacing: 0.1em;
+}
+
+.camera {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 4;
+  border-radius: 20px;
+  background: #1d1518;
+}
+
+.camera video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera .frame {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.camera .cam-msg {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #fff;
+  font-size: 15px;
+  text-align: center;
+}
+
+.status {
+  min-height: 1.6em;
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  text-align: center;
+}
+
+.status.error { color: #c22a45; }
+
+.file-input { display: none; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  z-index: 50;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  opacity: 0;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+
+.toast.show { opacity: 1; transform: translate(-50%, 0); }

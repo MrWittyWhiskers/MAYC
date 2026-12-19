@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf1f3">
+  <title>MAYC - 名刺の作成・編集</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <a class="back" href="index.html" aria-label="ホームへ戻る">‹</a>
+      <h1>名刺の作成・編集</h1>
+    </header>
+
+    <div class="preview-sticky">
+      <div class="card-wrap" id="preview"></div>
+    </div>
+
+    <form id="card-form" novalidate>
+      <fieldset class="form-group">
+        <legend>お名前</legend>
+        <label class="field" data-field="name">
+          <span class="label">氏名 <span class="req">必須</span></span>
+          <input name="name" autocomplete="name" placeholder="山田 太郎" maxlength="40">
+          <span class="error">氏名を入力してください</span>
+        </label>
+        <label class="field">
+          <span class="label">ふりがな</span>
+          <input name="furigana" placeholder="やまだ たろう" maxlength="60">
+        </label>
+        <label class="field">
+          <span class="label">ローマ字</span>
+          <input name="romaji" autocapitalize="characters" autocomplete="off" placeholder="Taro Yamada" maxlength="60">
+        </label>
+      </fieldset>
+
+      <fieldset class="form-group">
+        <legend>所属</legend>
+        <label class="field" data-field="company">
+          <span class="label">会社名 <span class="req">必須</span></span>
+          <input name="company" autocomplete="organization" placeholder="株式会社サンプル" maxlength="60">
+          <span class="error">会社名を入力してください</span>
+        </label>
+        <label class="field">
+          <span class="label">部署</span>
+          <input name="department" placeholder="営業部 第一営業課" maxlength="60">
+        </label>
+        <label class="field">
+          <span class="label">役職</span>
+          <input name="title" autocomplete="organization-title" placeholder="課長" maxlength="40">
+        </label>
+      </fieldset>
+
+      <fieldset class="form-group">
+        <legend>連絡先</legend>
+        <label class="field">
+          <span class="label">電話</span>
+          <input name="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="03-1234-5678" maxlength="24">
+        </label>
+        <label class="field">
+          <span class="label">携帯</span>
+          <input name="mobile" type="tel" inputmode="tel" placeholder="090-1234-5678" maxlength="24">
+        </label>
+        <label class="field">
+          <span class="label">FAX</span>
+          <input name="fax" type="tel" inputmode="tel" placeholder="03-1234-5679" maxlength="24">
+        </label>
+        <label class="field" data-field="email">
+          <span class="label">メール</span>
+          <input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" placeholder="taro@example.co.jp" maxlength="100">
+          <span class="error">メールアドレスの形式が正しくありません</span>
+        </label>
+        <label class="field">
+          <span class="label">ウェブサイト</span>
+          <input name="web" type="url" inputmode="url" autocapitalize="off" placeholder="https://example.co.jp" maxlength="120">
+        </label>
+      </fieldset>
+
+      <fieldset class="form-group">
+        <legend>所在地</legend>
+        <label class="field">
+          <span class="label">郵便番号</span>
+          <input name="zip" inputmode="numeric" autocomplete="postal-code" placeholder="100-0001" maxlength="10">
+        </label>
+        <label class="field">
+          <span class="label">住所</span>
+          <input name="address" autocomplete="street-address" placeholder="東京都千代田区千代田1-1 サンプルビル5F" maxlength="120">
+        </label>
+      </fieldset>
+
+      <div class="form-actions btn-row">
+        <a class="btn ghost" href="index.html">キャンセル</a>
+        <button class="btn primary" type="submit">保存</button>
+      </div>
+    </form>
+  </main>
+
+  <script src="js/card.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/edit.js"></script>
+</body>
+</html>

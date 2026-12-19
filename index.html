@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf1f3">
+  <title>MAYC - マイ名刺</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <h1 class="brand"><span class="dot" aria-hidden="true"></span>マイ名刺</h1>
+    </header>
+
+    <p class="lead" id="lead">あなたの名刺</p>
+
+    <div class="card-wrap" id="my-card"></div>
+
+    <nav class="btn-stack" aria-label="メニュー">
+      <a class="btn primary" id="edit-btn" href="edit.html">
+        <span class="icon" aria-hidden="true">✎</span><span id="edit-label">名刺を作成</span>
+      </a>
+      <a class="btn" href="exchange.html">
+        <span class="icon" aria-hidden="true">⇄</span>名刺交換
+      </a>
+      <a class="btn" href="collection.html">
+        <span class="icon" aria-hidden="true">▤</span>名刺入れ<span class="count" id="count"></span>
+      </a>
+    </nav>
+
+    <p class="hint">データはこの端末の中だけに保存されます</p>
+  </main>
+
+  <script src="js/card.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>
