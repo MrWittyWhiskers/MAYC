@@ -977,3 +977,23 @@ dialog.sheet::backdrop { background: rgba(42, 20, 28, 0.45); }
 }
 
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- test page: sample cards (samples.html) ---------- */
+
+.sample-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sample-item { margin-bottom: 28px; }
+
+.sample-note {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.sample-qr-btn { min-height: 44px; margin-top: 10px; }
+
+.sample-item .qr-box { margin-top: 10px; }

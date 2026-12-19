@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbf1f3">
+  <meta name="color-scheme" content="only light">
+  <meta name="format-detection" content="telephone=no, email=no, address=no">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self';">
+  <title>MAYC - テスト用サンプル名刺</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Test page: 20 fictional business cards. Not linked from the app. -->
+  <main class="page">
+    <header class="topbar">
+      <a class="back" href="index.html" aria-label="ホームへ戻る">‹</a>
+      <h1>テスト用サンプル名刺</h1>
+    </header>
+
+    <p class="lead">架空の名刺20枚です。テスト用に名刺入れへまとめて追加したり、QRコードを別の端末で読み取ったりできます。</p>
+
+    <div class="btn-stack sample-actions">
+      <button class="btn primary" id="add-all" type="button">20枚を名刺入れに追加</button>
+      <button class="btn danger" id="remove-all" type="button">サンプルをすべて削除</button>
+    </div>
+    <p class="hint" id="sample-status"></p>
+
+    <p class="section-title">サンプル一覧</p>
+    <ol class="sample-list" id="sample-list"></ol>
+  </main>
+
+  <script src="lib/qrcode.js"></script>
+  <script src="js/card.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/samples.js"></script>
+</body>
+</html>
